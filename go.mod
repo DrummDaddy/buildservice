@@ -1,3 +1,5 @@
 module github.com/DrummDaddy/buildservice
 
 go 1.24.0
+
+require github.com/mattn/go-sqlite3 v1.14.53 // indirect
