@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 
 	"github.com/DrummDaddy/buildservice/internal/models"
@@ -45,4 +46,30 @@ func (r *ProjectRepository) GetAll(ctx context.Context) ([]models.Project, error
 		return nil, fmt.Errorf("error during rows iteration: %w", err)
 	}
 	return projects, nil
+}
+
+func (r *ProjectRepository) GetByID(ctx context.Context, id int) (*models.Project, error) {
+	query := "SELECT id, name FROM projects WHERE id = ?"
+	var p models.Project
+	err := r.db.QueryRowContext(ctx, query, id).Scan(&p.ID, &p.Name)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("failed to get project: %w", err)
+	}
+	return &p, nil
+}
+
+func (r *ProjectRepository) Delete(ctx context.Context, id int) error {
+	query := "DELETE FROM projects WHERE id = ?"
+	result, err := r.db.ExecContext(ctx, query, id)
+	if err != nil {
+		return fmt.Errorf("failed to delete project: %w", err)
+	}
+	rowsAffected, _ := result.RowsAffected()
+	if rowsAffected == 0 {
+		return fmt.Errorf("project with id %d not found", id)
+	}
+	return nil
 }
