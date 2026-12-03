@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/DrummDaddy/buildservice/internal/models"
@@ -16,6 +17,9 @@ func NewRouter(repo *repository.ProjectRepository) http.Handler {
 	mux.HandleFunc("/health", healthCheck)
 	mux.HandleFunc("/project", func(w http.ResponseWriter, r *http.Request) {
 		projectPrint(w, r, repo)
+	})
+	mux.HandleFunc("/project/{id}", func(w http.ResponseWriter, r *http.Request) {
+		projectByID(w, r, repo)
 	})
 	return loggingMiddleware(mux)
 }
@@ -66,6 +70,39 @@ func projectPrint(w http.ResponseWriter, r *http.Request, repo *repository.Proje
 
 	}
 
+}
+
+func projectByID(w http.ResponseWriter, r *http.Request, repo *repository.ProjectRepository) {
+	idStr := r.PathValue("id")
+	id, err := strconv.Atoi(idStr)
+	if err != nil {
+		http.Error(w, "Invalid project ID", http.StatusBadRequest)
+		return
+	}
+	switch r.Method {
+	case http.MethodGet:
+		projects, err := repo.GetByID(r.Context(), id)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		if projects == nil {
+			http.Error(w, "Project not found", http.StatusNotFound)
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(projects)
+	case http.MethodDelete:
+		if err := repo.Delete(r.Context(), id); err != nil {
+			http.Error(w, "Failed to delete project", http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusNoContent)
+
+	default:
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+	}
 }
 
 func loggingMiddleware(next http.Handler) http.Handler {
