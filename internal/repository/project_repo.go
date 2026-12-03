@@ -17,9 +17,9 @@ func NewProjectRepository(db *sql.DB) *ProjectRepository {
 }
 
 func (r *ProjectRepository) Create(ctx context.Context, p *models.Project) error {
-	query := `INSERT INTO projects (id, name) VALUES ($1, $2) 
+	query := `INSERT INTO projects (id, name) VALUES (?, ?) 
      RETURNING id`
-	err := r.db.QueryRowContext(ctx, query, p.ID, p.Name).Scan(&p.ID)
+	_, err := r.db.ExecContext(ctx, query, p.ID, p.Name)
 	if err != nil {
 		return fmt.Errorf("failed to create project: %w", err)
 
@@ -33,15 +33,16 @@ func (r *ProjectRepository) GetAll(ctx context.Context) ([]models.Project, error
 		return nil, err
 	}
 	defer rows.Close()
-	var projects []models.Project
+	projects := make([]models.Project, 0)
 	for rows.Next() {
 		var p models.Project
 		if err := rows.Scan(&p.ID, &p.Name); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("failed to sacan project: %w", err)
 		}
+		projects = append(projects, p)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("error during rows iteration: %w", err)
 	}
 	return projects, nil
 }

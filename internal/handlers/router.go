@@ -8,7 +8,17 @@ import (
 	"time"
 
 	"github.com/DrummDaddy/buildservice/internal/models"
+	"github.com/DrummDaddy/buildservice/internal/repository"
 )
+
+func NewRouter(repo *repository.ProjectRepository) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/health", healthCheck)
+	mux.HandleFunc("/project", func(w http.ResponseWriter, r *http.Request) {
+		projectPrint(w, r, repo)
+	})
+	return loggingMiddleware(mux)
+}
 
 func healthCheck(w http.ResponseWriter, r *http.Request) {
 	_, err := w.Write([]byte("OK"))
@@ -17,41 +27,45 @@ func healthCheck(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func projectPrint(w http.ResponseWriter, r *http.Request) {
+func projectPrint(w http.ResponseWriter, r *http.Request, repo *repository.ProjectRepository) {
 	switch r.Method {
 	case http.MethodGet:
-		projects := GetProjects()
-		w.Header().Set("Content-Type", "application/json")
-		if err := json.NewEncoder(w).Encode(projects); err != nil {
-			http.Error(w, "failed to encode response: ", http.StatusInternalServerError)
+		projects, err := repo.GetAll(r.Context())
+		if err != nil {
+			http.Error(w, "Failed to get projects", http.StatusInternalServerError)
 			return
 		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(projects)
+
 	case http.MethodPost:
 		var project models.Project
 		body, err := io.ReadAll(r.Body)
 		if err != nil {
-			http.Error(w, "failed to read body: ", http.StatusBadRequest)
+			http.Error(w, "Failed to read body", http.StatusBadRequest)
 			return
 		}
 		defer r.Body.Close()
+
 		if err := json.Unmarshal(body, &project); err != nil {
 			http.Error(w, "Invalid JSON", http.StatusBadRequest)
 			return
 		}
-		fmt.Printf("[%s] New project received: ID=%d, Name=%s\n", time.Now().Format("15:04:05"), project.ID, project.Name)
+
+		if err := repo.Create(r.Context(), &project); err != nil {
+			http.Error(w, "Failed to create project", http.StatusInternalServerError)
+			return
+		}
+
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusCreated)
 		json.NewEncoder(w).Encode(project)
+
 	default:
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+
 	}
 
-}
-func NewRouter() http.Handler {
-	mux := http.NewServeMux()
-	mux.HandleFunc("/health", healthCheck)
-	mux.HandleFunc("/project", projectPrint)
-	return loggingMiddleware(mux)
 }
 
 func loggingMiddleware(next http.Handler) http.Handler {
