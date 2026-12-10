@@ -88,17 +88,18 @@ func projectByID(w http.ResponseWriter, r *http.Request, repo *repository.Projec
 		}
 		if projects == nil {
 			http.Error(w, "Project not found", http.StatusNotFound)
+			return
 		}
 
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(projects)
+
 	case http.MethodDelete:
 		if err := repo.Delete(r.Context(), id); err != nil {
 			http.Error(w, "Failed to delete project", http.StatusInternalServerError)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusNoContent)
 
 	default:
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)

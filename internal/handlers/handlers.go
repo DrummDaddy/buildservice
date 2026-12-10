@@ -3,6 +3,7 @@ package handlers
 import (
 	"fmt"
 
+	"github.com/DrummDaddy/buildservice/internal/config"
 	"github.com/DrummDaddy/buildservice/internal/models"
 )
 
@@ -11,8 +12,8 @@ func GetProjectName() string {
 	return p.Name
 }
 
-func GetServiceInfo(cfg *models.Config) string {
-	return fmt.Sprintf("Service: %s, Port: %s", cfg.AppName, cfg.Port)
+func GetServiceInfo(cfg *config.Config) string {
+	return fmt.Sprintf("Service: %s, Port: %s", cfg.AppName, cfg.AppPort)
 }
 
 func GetProjects() []models.Project {

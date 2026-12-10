@@ -2,27 +2,45 @@ package main
 
 import (
 	"database/sql"
-	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+
+	"github.com/DrummDaddy/buildservice/internal/config"
 	"github.com/DrummDaddy/buildservice/internal/handlers"
 	"github.com/DrummDaddy/buildservice/internal/repository"
-	"log"
 	_ "modernc.org/sqlite"
-	"net/http"
 )
 
 func main() {
-	fmt.Println("BuildService API starting...")
-
-	db, err := sql.Open("sqlite", "./buildservice.db")
+	cfg, err := config.Load()
 	if err != nil {
-		log.Fatal("Failed to open database:", err)
+		slog.Error("Failed to load config:", "error", err)
+		os.Exit(1)
+	}
+
+	level := new(slog.LevelVar)
+	level.Set(slog.LevelInfo)
+
+	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
+		Level: level,
+	}))
+	slog.SetDefault(logger)
+
+	slog.Info("BuildService API starting...", "app_name", cfg.AppName)
+
+	db, err := sql.Open("sqlite", cfg.DBPath)
+	if err != nil {
+		slog.Error("Failed to open database:", "error", err)
+		os.Exit(1)
 	}
 	defer db.Close()
 
 	if err := db.Ping(); err != nil {
-		log.Fatal("Failed to ping database:", err)
+		slog.Error("Failed to ping database:", "error", err)
+		os.Exit(1)
 	}
-	fmt.Println("Connected to database")
+	slog.Info("Connected to database")
 
 	createTableSQL := `
       CREATE TABLE IF NOT EXISTS projects (
@@ -31,17 +49,19 @@ func main() {
       );`
 
 	if _, err := db.Exec(createTableSQL); err != nil {
-		log.Fatal("Failed to create table:", err)
+		slog.Error("Failed to create table:", "error", err)
+		os.Exit(1)
 	}
 
-	fmt.Println("Database table ready")
+	slog.Info("Database table ready")
 
 	repo := repository.NewProjectRepository(db)
 
 	router := handlers.NewRouter(repo)
 
-	fmt.Println("Server starting on :8080")
-	if err := http.ListenAndServe(":8080", router); err != nil {
-		log.Fatal("Failed to start server:", err)
+	slog.Info("Server starting", "port", cfg.AppPort)
+	if err := http.ListenAndServe(cfg.AppPort, router); err != nil {
+		slog.Error("Failed to start server:", "error", err)
+		os.Exit(1)
 	}
 }
