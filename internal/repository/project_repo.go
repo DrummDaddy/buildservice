@@ -18,8 +18,8 @@ func NewProjectRepository(db *sql.DB) *ProjectRepository {
 }
 
 func (r *ProjectRepository) Create(ctx context.Context, p *models.Project) error {
-	query := `INSERT INTO projects (id, name) VALUES (?, ?)`
-	_, err := r.db.ExecContext(ctx, query, p.ID, p.Name)
+	query := `INSERT INTO projects (id, name, status) VALUES (?, ?, ?)`
+	_, err := r.db.ExecContext(ctx, query, p.ID, p.Name, p.Status)
 	if err != nil {
 		return fmt.Errorf("failed to create project: %w", err)
 
@@ -28,7 +28,7 @@ func (r *ProjectRepository) Create(ctx context.Context, p *models.Project) error
 }
 
 func (r *ProjectRepository) GetAll(ctx context.Context) ([]models.Project, error) {
-	rows, err := r.db.QueryContext(ctx, "SELECT id, name FROM projects")
+	rows, err := r.db.QueryContext(ctx, "SELECT id, name, status FROM projects")
 	if err != nil {
 		return nil, err
 	}
@@ -36,7 +36,7 @@ func (r *ProjectRepository) GetAll(ctx context.Context) ([]models.Project, error
 	projects := make([]models.Project, 0)
 	for rows.Next() {
 		var p models.Project
-		if err := rows.Scan(&p.ID, &p.Name); err != nil {
+		if err := rows.Scan(&p.ID, &p.Name, &p.Status); err != nil {
 			return nil, fmt.Errorf("failed to scan project: %w", err)
 		}
 		projects = append(projects, p)
@@ -48,9 +48,9 @@ func (r *ProjectRepository) GetAll(ctx context.Context) ([]models.Project, error
 }
 
 func (r *ProjectRepository) GetByID(ctx context.Context, id int) (*models.Project, error) {
-	query := "SELECT id, name FROM projects WHERE id = ?"
+	query := "SELECT id, name, status FROM projects WHERE id = ?"
 	var p models.Project
-	err := r.db.QueryRowContext(ctx, query, id).Scan(&p.ID, &p.Name)
+	err := r.db.QueryRowContext(ctx, query, id).Scan(&p.ID, &p.Name, &p.Status)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil

@@ -8,6 +8,7 @@ import (
 
 	"github.com/DrummDaddy/buildservice/internal/config"
 	"github.com/DrummDaddy/buildservice/internal/handlers"
+	"github.com/DrummDaddy/buildservice/internal/migrator"
 	"github.com/DrummDaddy/buildservice/internal/repository"
 	_ "modernc.org/sqlite"
 )
@@ -40,20 +41,14 @@ func main() {
 		slog.Error("Failed to ping database:", "error", err)
 		os.Exit(1)
 	}
-	slog.Info("Connected to database")
 
-	createTableSQL := `
-      CREATE TABLE IF NOT EXISTS projects (
-          id INTEGER PRIMARY KEY, 
-          name TEXT NOT NULL 
-      );`
-
-	if _, err := db.Exec(createTableSQL); err != nil {
-		slog.Error("Failed to create table:", "error", err)
+	dbURL := "sqlite://" + cfg.DBPath
+	if err := migrator.Run(dbURL, "./migrations"); err != nil {
+		slog.Error("Failed to run migrations:", "error", err)
 		os.Exit(1)
 	}
 
-	slog.Info("Database table ready")
+	slog.Info("Migrations applied successfully")
 
 	repo := repository.NewProjectRepository(db)
 

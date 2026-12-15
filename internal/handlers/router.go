@@ -55,6 +55,9 @@ func projectPrint(w http.ResponseWriter, r *http.Request, repo *repository.Proje
 			http.Error(w, "Invalid JSON", http.StatusBadRequest)
 			return
 		}
+		if project.Status == "" {
+			project.Status = "planning"
+		}
 
 		if err := repo.Create(r.Context(), &project); err != nil {
 			http.Error(w, "Failed to create project", http.StatusInternalServerError)
