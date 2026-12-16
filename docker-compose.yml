@@ -1,9 +1,9 @@
 version: '3.8'
 
 services:
-
   postgres:
     image: postgres:15-alpine
+    container_name: buildservice-db
     environment:
       POSTGRES_USER: builduser
       POSTGRES_PASSWORD: buildpass
@@ -12,18 +12,26 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U builduser -d buildservice"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
   api:
     build: .
+    container_name: buildservice-api
     ports:
       - "8080:8080"
     environment:
+      APP_NAME: "BuildService"
       APP_PORT: ":8080"
       DB_PATH: "postgres://builduser:buildpass@postgres:5432/buildservice?sslmode=disable"
       LOG_LEVEL: "info"
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
 
 volumes:
   postgres_data:

@@ -5,13 +5,29 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/DrummDaddy/buildservice/internal/config"
 	"github.com/DrummDaddy/buildservice/internal/handlers"
 	"github.com/DrummDaddy/buildservice/internal/migrator"
 	"github.com/DrummDaddy/buildservice/internal/repository"
+	_ "github.com/lib/pq"
 	_ "modernc.org/sqlite"
 )
+
+func waitForDB(db *sql.DB, maxRetries int, delay time.Duration) error {
+	for i := 0; i < maxRetries; i++ {
+		if err := db.Ping(); err == nil {
+			return nil
+		}
+		slog.Warn("Database not ready, retrying...",
+			"attempt", i+1,
+			"max_retries", maxRetries,
+			"delay", delay)
+		time.Sleep(delay)
+	}
+	return db.Ping()
+}
 
 func main() {
 	cfg, err := config.Load()
@@ -30,20 +46,29 @@ func main() {
 
 	slog.Info("BuildService API starting...", "app_name", cfg.AppName)
 
-	db, err := sql.Open("sqlite", cfg.DBPath)
+	db, err := sql.Open(cfg.DBDriver, cfg.DBPath)
 	if err != nil {
 		slog.Error("Failed to open database:", "error", err)
 		os.Exit(1)
 	}
 	defer db.Close()
 
-	if err := db.Ping(); err != nil {
-		slog.Error("Failed to ping database:", "error", err)
+	slog.Info("Waiting for database to be ready...")
+	if err := waitForDB(db, 10, 3*time.Second); err != nil {
+		slog.Error("Failed to connect to database after retries", "error", err)
 		os.Exit(1)
 	}
+	slog.Info("Connected to database", "driver", cfg.DBDriver)
+	slog.Info("Connected to database", "driver", cfg.DBDriver)
 
-	dbURL := "sqlite://" + cfg.DBPath
-	if err := migrator.Run(dbURL, "./migrations"); err != nil {
+	var migrationsURL string
+	if cfg.DBDriver == "postgres" {
+		migrationsURL = cfg.DBPath
+	} else {
+		migrationsURL = "sqlite://" + cfg.DBPath
+	}
+
+	if err := migrator.Run(migrationsURL, "./migrations"); err != nil {
 		slog.Error("Failed to run migrations:", "error", err)
 		os.Exit(1)
 	}

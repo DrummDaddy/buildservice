@@ -18,7 +18,7 @@ func NewProjectRepository(db *sql.DB) *ProjectRepository {
 }
 
 func (r *ProjectRepository) Create(ctx context.Context, p *models.Project) error {
-	query := `INSERT INTO projects (id, name, status) VALUES (?, ?, ?)`
+	query := `INSERT INTO projects (id, name, status) VALUES ($1, $2, $3)`
 	_, err := r.db.ExecContext(ctx, query, p.ID, p.Name, p.Status)
 	if err != nil {
 		return fmt.Errorf("failed to create project: %w", err)
@@ -48,7 +48,7 @@ func (r *ProjectRepository) GetAll(ctx context.Context) ([]models.Project, error
 }
 
 func (r *ProjectRepository) GetByID(ctx context.Context, id int) (*models.Project, error) {
-	query := "SELECT id, name, status FROM projects WHERE id = ?"
+	query := "SELECT id, name, status FROM projects WHERE id = $1"
 	var p models.Project
 	err := r.db.QueryRowContext(ctx, query, id).Scan(&p.ID, &p.Name, &p.Status)
 	if err != nil {
@@ -61,7 +61,7 @@ func (r *ProjectRepository) GetByID(ctx context.Context, id int) (*models.Projec
 }
 
 func (r *ProjectRepository) Delete(ctx context.Context, id int) error {
-	query := "DELETE FROM projects WHERE id = ?"
+	query := "DELETE FROM projects WHERE id = $1"
 	result, err := r.db.ExecContext(ctx, query, id)
 	if err != nil {
 		return fmt.Errorf("failed to delete project: %w", err)
